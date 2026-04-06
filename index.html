@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dutch Blitz Pro 记分助手</title>
+    <!-- Font Awesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --winner-gold: #ffd700;
+            --danger-red: #e74c3c;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+            --border-radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            color: var(--primary-color);
+            margin: 0;
+        }
+
+        /* Tabs Navigation */
+        nav {
+            display: flex;
+            justify-content: space-around;
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 5px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .nav-item {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: calc(var(--border-radius) - 4px);
+            transition: var(--transition);
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+
+        .nav-item.active {
+            background-color: var(--accent-color);
+            color: white;
+        }
+
+        /* Section Visibility */
+        section {
+            display: none;
+        }
+
+        section.active {
+            display: block;
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 2px solid transparent;
+        }
+
+        /* Player Management */
+        .player-pool-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .player-pool-item:last-child {
+            border-bottom: none;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-primary { background: var(--accent-color); color: white; }
+        .btn-danger { background: var(--danger-red); color: white; }
+        .btn-ghost { background: transparent; border: 1px solid #ddd; }
+
+        .input-text {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 10px;
+        }
+
+        /* Game Board */
+        .game-status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .score-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px;
+        }
+
+        .player-card.is-leader {
+            border-color: var(--winner-gold);
+            animation: pulse-gold 2s infinite;
+        }
+
+        @keyframes pulse-gold {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        .player-card.is-tail {
+            filter: grayscale(0.5);
+            opacity: 0.8;
+            animation: breath-red 3s ease-in-out infinite;
+        }
+
+        @keyframes breath-red {
+            0%, 100% { border-color: transparent; }
+            50% { border-color: rgba(255, 0, 0, 0.4); }
+        }
+
+        .score-val {
+            font-size: 2rem;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .player-name-label {
+            text-align: center;
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+
+        /* Epoch Modal/Panel */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+            z-index: 1000;
+        }
+
+        .modal.active { display: flex; }
+
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 600px;
+            border-radius: 20px 20px 0 0;
+            padding: 20px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .epoch-input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .epoch-input-row label { font-weight: 600; }
+
+        .input-number {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 1rem;
+        }
+
+        .preview-badge {
+            background: #eee;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        /* Statistics */
+        .stats-filter {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .history-item {
+            border-left: 4px solid var(--accent-color);
+            padding-left: 10px;
+        }
+
+        button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            filter: grayscale(1);
+        }
+
+        .score-update-flash {
+            animation: flash-highlight 0.5s ease-out;
+        }
+
+        @keyframes flash-highlight {
+            from { background-color: rgba(255, 255, 255, 0.8); transform: scale(1.05); }
+            to { background-color: transparent; transform: scale(1); }
+        }
+
+        /* Responsive */
+        @media (max-width: 400px) {
+            .score-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1><i class="fas fa-bolt" style="color: var(--winner-gold);"></i> Dutch Blitz Pro</h1>
+    </header>
+
+    <nav id="main-nav">
+        <div class="nav-item active" data-target="game-section"><i class="fas fa-play"></i> 对局</div>
+        <div class="nav-item" data-target="players-section"><i class="fas fa-users"></i> 玩家</div>
+        <div class="nav-item" data-target="stats-section"><i class="fas fa-chart-bar"></i> 统计</div>
+    </nav>
+
+    <!-- Game Section -->
+    <section id="game-section" class="active">
+        <div id="no-game-view" class="card" style="text-align: center;">
+            <h3>准备开始新对局？</h3>
+            <p>请选择 2-8 名玩家</p>
+            <div id="player-selector" style="text-align: left; margin: 20px 0;">
+                <!-- JS populated -->
+            </div>
+            <button class="btn btn-primary" onclick="App.startGame()">
+                <i class="fas fa-flag-checkered"></i> 开始对局
+            </button>
+        </div>
+
+        <div id="active-game-view" style="display: none;">
+            <div class="game-status-bar">
+                <div class="undo-redo">
+                    <button class="btn btn-ghost" id="undo-btn" onclick="App.undo()"><i class="fas fa-undo"></i></button>
+                    <button class="btn btn-ghost" id="redo-btn" onclick="App.redo()"><i class="fas fa-redo"></i></button>
+                </div>
+                <div>
+                    <button class="btn btn-danger" onclick="App.confirmEndGame()"><i class="fas fa-stop"></i> 结束</button>
+                </div>
+            </div>
+
+            <div class="score-grid" id="score-board">
+                <!-- JS populated player cards -->
+            </div>
+
+            <div style="margin-top: 20px; text-align: center;">
+                <button class="btn btn-primary" style="width: 100%; padding: 15px;" onclick="App.openEpochModal()">
+                    <i class="fas fa-plus-circle"></i> 添加回合 (Add Epoch)
+                </button>
+            </div>
+
+            <div class="card" style="margin-top: 20px;">
+                <h4>回合历史</h4>
+                <div id="epoch-history-list" style="font-size: 0.9rem; max-height: 200px; overflow-y: auto;">
+                    <!-- JS populated -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Players Section -->
+    <section id="players-section">
+        <div class="card">
+            <h3>玩家管理</h3>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="new-player-name" class="input-text" placeholder="输入玩家姓名..." onkeypress="if(event.key==='Enter') App.addPlayerToPool()">
+                <button class="btn btn-primary" onclick="App.addPlayerToPool()"><i class="fas fa-plus"></i></button>
+            </div>
+            <div id="player-pool-list" style="margin-top: 15px;">
+                <!-- JS populated -->
+            </div>
+        </div>
+        <div class="card">
+            <h3>数据管理</h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="btn btn-ghost" onclick="App.exportData()"><i class="fas fa-download"></i> 导出 JSON</button>
+                <button class="btn btn-ghost" onclick="document.getElementById('import-file').click()"><i class="fas fa-upload"></i> 导入 JSON</button>
+                <input type="file" id="import-file" style="display:none" onchange="App.importData(event)">
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section id="stats-section">
+        <div class="card">
+            <h3>胜率榜单</h3>
+            <div class="stats-filter">
+                <button class="btn btn-ghost active" onclick="App.updateStats(3)">3M</button>
+                <button class="btn btn-ghost" onclick="App.updateStats(6)">6M</button>
+                <button class="btn btn-ghost" onclick="App.updateStats(12)">12M</button>
+            </div>
+            <div id="leaderboard-list">
+                <!-- JS populated -->
+            </div>
+        </div>
+        <div id="game-history-list">
+            <!-- JS populated -->
+        </div>
+    </section>
+</div>
+
+<!-- Epoch Entry Modal -->
+<div class="modal" id="epoch-modal">
+    <div class="modal-content">
+        <h3 style="margin-top: 0;">记录回合得分</h3>
+        <div id="epoch-inputs">
+            <!-- JS populated: rows of player inputs -->
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px;">
+            <button class="btn btn-ghost" onclick="App.closeEpochModal()">取消</button>
+            <button class="btn btn-primary" onclick="App.submitEpoch()">确认添加</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * Dutch Blitz Pro Logic
+ */
+
+const StorageManager = {
+    KEY_PLAYERS: 'db_players',
+    KEY_ACTIVE_GAME: 'db_active_game',
+    KEY_HISTORY_LOG: 'db_history_log',
+    KEY_UNDO_STACK: 'db_undo_stack',
+    KEY_REDO_STACK: 'db_redo_stack',
+
+    save(key, data) { localStorage.setItem(key, JSON.stringify(data)); },
+    load(key, defaultVal) {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : defaultVal;
+    }
+};
+
+const App = {
+    state: {
+        playerPool: ["Red", "Blue", "Green", "Yellow"],
+        activeGame: null, // { players: [], epochs: [] }
+        gameHistory: [],
+        undoStack: [],
+        redoStack: []
+    },
+
+    init() {
+        // Load data
+        this.state.playerPool = StorageManager.load(StorageManager.KEY_PLAYERS, this.state.playerPool);
+        this.state.activeGame = StorageManager.load(StorageManager.KEY_ACTIVE_GAME, null);
+        this.state.gameHistory = StorageManager.load(StorageManager.KEY_HISTORY_LOG, []);
+        this.state.undoStack = StorageManager.load(StorageManager.KEY_UNDO_STACK, []);
+        this.state.redoStack = StorageManager.load(StorageManager.KEY_REDO_STACK, []);
+
+        this.initEventListeners();
+        this.renderAll();
+    },
+
+    initEventListeners() {
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item, section').forEach(el => el.classList.remove('active'));
+                item.classList.add('active');
+                document.getElementById(item.dataset.target).classList.add('active');
+                if(item.dataset.target === 'stats-section') this.updateStats(3);
+            });
+        });
+    },
+
+    // --- Player Management ---
+    addPlayerToPool() {
+        const input = document.getElementById('new-player-name');
+        let name = input.value.trim();
+        if (!name) return;
+        name = name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+        if (!this.state.playerPool.includes(name)) {
+            this.state.playerPool.push(name);
+            StorageManager.save(StorageManager.KEY_PLAYERS, this.state.playerPool);
+            input.value = '';
+            this.renderPlayerPool();
+            this.renderPlayerSelector();
+        }
+    },
+
+    removePlayerFromPool(name) {
+        this.state.playerPool = this.state.playerPool.filter(p => p !== name);
+        StorageManager.save(StorageManager.KEY_PLAYERS, this.state.playerPool);
+        this.renderPlayerPool();
+        this.renderPlayerSelector();
+    },
+
+    // --- Game Logic ---
+    startGame() {
+        const selected = Array.from(document.querySelectorAll('.player-checkbox:checked')).map(cb => cb.value);
+        if (selected.length < 2 || selected.length > 8) {
+            alert("请选择 2-8 名玩家参与对局");
+            return;
+        }
+        this.state.activeGame = {
+            id: Date.now(),
+            startTime: new Date().toISOString(),
+            players: selected.map(name => ({ name, totalScore: 0 })),
+            epochs: []
+        };
+        this.state.undoStack = [];
+        this.state.redoStack = [];
+        this.saveActiveState();
+        this.renderAll();
+    },
+
+    saveActiveState() {
+        StorageManager.save(StorageManager.KEY_ACTIVE_GAME, this.state.activeGame);
+        StorageManager.save(StorageManager.KEY_UNDO_STACK, this.state.undoStack);
+        StorageManager.save(StorageManager.KEY_REDO_STACK, this.state.redoStack);
+    },
+
+    pushToUndo() {
+        this.state.undoStack.push(JSON.parse(JSON.stringify(this.state.activeGame)));
+        if (this.state.undoStack.length > 20) this.state.undoStack.shift();
+        this.state.redoStack = [];
+    },
+
+    undo() {
+        if (this.state.undoStack.length === 0) return;
+        this.state.redoStack.push(JSON.parse(JSON.stringify(this.state.activeGame)));
+        this.state.activeGame = this.state.undoStack.pop();
+        this.saveActiveState();
+        this.renderAll();
+    },
+
+    redo() {
+        if (this.state.redoStack.length === 0) return;
+        this.state.undoStack.push(JSON.parse(JSON.stringify(this.state.activeGame)));
+        this.state.activeGame = this.state.redoStack.pop();
+        this.saveActiveState();
+        this.renderAll();
+    },
+
+    openEpochModal() {
+        const container = document.getElementById('epoch-inputs');
+        container.innerHTML = this.state.activeGame.players.map(p => `
+            <div class="epoch-input-row" data-player="${p.name}">
+                <label>${p.name}</label>
+                <div class="input-group">
+                    <input type="number" class="input-number d-input" placeholder="打出牌数" onfocus="this.select()" oninput="App.updateEpochPreview('${p.name}')">
+                    <input type="number" class="input-number b-input" placeholder="剩余手牌" onfocus="this.select()" oninput="App.updateEpochPreview('${p.name}')">
+                </div>
+                <div class="preview-badge" id="preview-${p.name}">0</div>
+            </div>
+        `).join('');
+        document.getElementById('epoch-modal').classList.add('active');
+    },
+
+    closeEpochModal() {
+        document.getElementById('epoch-modal').classList.remove('active');
+    },
+
+    updateEpochPreview(name) {
+        const row = document.querySelector(`.epoch-input-row[data-player="${name}"]`);
+        const d = parseInt(row.querySelector('.d-input').value) || 0;
+        const b = parseInt(row.querySelector('.b-input').value) || 0;
+        const score = (d * 1) - (b * 2);
+        const badge = row.querySelector('.preview-badge');
+        badge.innerText = score >= 0 ? `+${score}` : score;
+    },
+
+    submitEpoch() {
+        this.pushToUndo();
+        const epochResult = {};
+        document.querySelectorAll('.epoch-input-row').forEach(row => {
+            const name = row.dataset.player;
+            const d = parseInt(row.querySelector('.d-input').value) || 0;
+            const b = parseInt(row.querySelector('.b-input').value) || 0;
+            epochResult[name] = (d * 1) - (b * 2);
+        });
+
+        this.state.activeGame.epochs.push(epochResult);
+        this.recalculateScores();
+        this.saveActiveState();
+        this.closeEpochModal();
+        this.renderAll();
+    },
+
+    recalculateScores() {
+        const totals = {};
+        this.state.activeGame.players.forEach(p => totals[p.name] = 0);
+        this.state.activeGame.epochs.forEach(epoch => {
+            for (let name in epoch) {
+                if (totals.hasOwnProperty(name)) totals[name] += epoch[name];
+            }
+        });
+        this.state.activeGame.players.forEach(p => {
+            p.totalScore = totals[p.name];
+        });
+    },
+
+    confirmEndGame() {
+        if (confirm("确定要结束本局对局吗？数据将存入历史记录。")) {
+            const game = this.state.activeGame;
+            game.endTime = new Date().toISOString();
+            
+            // Find winner(s)
+            const maxScore = Math.max(...game.players.map(p => p.totalScore));
+            game.winners = game.players.filter(p => p.totalScore === maxScore).map(p => p.name);
+            
+            this.state.gameHistory.push(game);
+            StorageManager.save(StorageManager.KEY_HISTORY_LOG, this.state.gameHistory);
+            
+            this.state.activeGame = null;
+            this.state.undoStack = [];
+            this.state.redoStack = [];
+            this.saveActiveState();
+            this.renderAll();
+        }
+    },
+
+    // --- Rendering ---
+    renderAll() {
+        this.renderPlayerPool();
+        this.renderPlayerSelector();
+        this.renderActiveGame();
+    },
+
+    renderPlayerPool() {
+        const list = document.getElementById('player-pool-list');
+        list.innerHTML = this.state.playerPool.map(name => `
+            <div class="player-pool-item">
+                <span>${name}</span>
+                <button class="btn btn-ghost" onclick="App.removePlayerFromPool('${name}')"><i class="fas fa-trash-alt"></i></button>
+            </div>
+        `).join('');
+    },
+
+    renderPlayerSelector() {
+        const container = document.getElementById('player-selector');
+        container.innerHTML = this.state.playerPool.map(name => `
+            <label style="display: block; margin: 10px 0; font-size: 1.1rem;">
+                <input type="checkbox" class="player-checkbox" value="${name}" style="width: 20px; height: 20px; vertical-align: middle;"> ${name}
+            </label>
+        `).join('');
+    },
+
+    renderActiveGame() {
+        const noGameView = document.getElementById('no-game-view');
+        const activeGameView = document.getElementById('active-game-view');
+
+        if (!this.state.activeGame) {
+            noGameView.style.display = 'block';
+            activeGameView.style.display = 'none';
+            return;
+        }
+
+        noGameView.style.display = 'none';
+        activeGameView.style.display = 'block';
+
+        // Undo/Redo button states
+        document.getElementById('undo-btn').disabled = this.state.undoStack.length === 0;
+        document.getElementById('redo-btn').disabled = this.state.redoStack.length === 0;
+
+        // Render Cards
+        const board = document.getElementById('score-board');
+        const scores = this.state.activeGame.players.map(p => p.totalScore);
+        const max = Math.max(...scores);
+        const min = Math.min(...scores);
+        const hasDiff = max !== min;
+
+        board.innerHTML = this.state.activeGame.players.map(p => {
+            const isLeader = hasDiff && p.totalScore === max;
+            const isTail = hasDiff && p.totalScore === min;
+            return `
+                <div class="card player-card ${isLeader ? 'is-leader' : ''} ${isTail ? 'is-tail' : ''}" id="card-${p.name}">
+                    <div class="player-name-label">${p.name} ${isLeader ? '🏆' : ''}</div>
+                    <div class="score-val">${p.totalScore}</div>
+                </div>
+            `;
+        }).join('');
+
+        // Epoch History
+        const historyList = document.getElementById('epoch-history-list');
+        historyList.innerHTML = this.state.activeGame.epochs.map((e, idx) => `
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f0f0f0; padding: 5px 0;">
+                <span style="color: #999;">#${idx+1}</span>
+                <span>${Object.entries(e).map(([name, val]) => `${name}: ${val >= 0 ? '+' : ''}${val}`).join(' | ')}</span>
+            </div>
+        `).reverse().join('');
+    },
+
+    updateStats(months) {
+        // UI toggle
+        document.querySelectorAll('.stats-filter .btn').forEach(b => {
+            b.classList.toggle('active', b.innerText === `${months}M`);
+        });
+
+        const cutoff = new Date();
+        cutoff.setMonth(cutoff.getMonth() - months);
+
+        const winCounts = {};
+        this.state.gameHistory
+            .filter(g => new Date(g.endTime) > cutoff)
+            .forEach(g => {
+                g.winners.forEach(w => winCounts[w] = (winCounts[w] || 0) + 1);
+            });
+
+        const sorted = Object.entries(winCounts).sort((a, b) => b[1] - a[1]);
+        const list = document.getElementById('leaderboard-list');
+        list.innerHTML = sorted.length ? sorted.map(([name, count], idx) => `
+            <div class="player-pool-item">
+                <span><strong>${idx + 1}. ${name}</strong></span>
+                <span>${count} 胜</span>
+            </div>
+        `).join('') : '<p style="text-align:center; color:#999;">该时段暂无对局记录</p>';
+
+        // History list
+        const histContainer = document.getElementById('game-history-list');
+        histContainer.innerHTML = '<h3>对局历史</h3>' + this.state.gameHistory.slice().reverse().map(g => `
+            <div class="card history-item">
+                <div style="font-size: 0.8rem; color: #999;">${new Date(g.endTime).toLocaleString()}</div>
+                <div><strong>胜者: ${g.winners.join(', ')}</strong></div>
+                <div style="font-size: 0.9rem;">玩家: ${g.players.map(p => `${p.name}(${p.totalScore})`).join(', ')}</div>
+            </div>
+        `).join('');
+    },
+
+    exportData() {
+        const data = {
+            playerPool: this.state.playerPool,
+            gameHistory: this.state.gameHistory
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dutch-blitz-backup-${new Date().toISOString().split('T')[0]}.json`;
+        a.click();
+    },
+
+    importData(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (data.playerPool) this.state.playerPool = data.playerPool;
+                if (data.gameHistory) this.state.gameHistory = data.gameHistory;
+                StorageManager.save(StorageManager.KEY_PLAYERS, this.state.playerPool);
+                StorageManager.save(StorageManager.KEY_HISTORY_LOG, this.state.gameHistory);
+                this.renderAll();
+                alert("导入成功！");
+            } catch (err) {
+                alert("文件格式有误，请确保是合法的备份 JSON 文件。");
+            }
+        };
+        reader.readAsText(file);
+    }
+};
+
+// Start App
+App.init();
+
+</script>
+</body>
+</html>
